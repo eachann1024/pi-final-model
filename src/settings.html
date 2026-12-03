@@ -7,10 +7,10 @@
 <title>Final Model · Settings</title>
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <style>
-:root{--bg:#eef1f5;--card:#fff;--line:#dde2ea;--ink:#18202b;--muted:#556070;--accent:#2b5fd9;--on-accent:#fff;--soft:#e8efff;--field:#f5f7fa;--hover:#f1f4f9;--ok:#2a7650;--error:#a3263f;--error-soft:#fdeef1;--keep:#a8501c;--keep-soft:#fbede4;--arrow:#b3bac6;--ring:rgba(43,95,217,.16);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:light}
+:root{--bg:#eef1f5;--card:#fff;--line:#dde2ea;--ink:#18202b;--muted:#556070;--accent:#2b5fd9;--on-accent:#fff;--soft:#e8efff;--field:#f5f7fa;--hover:#f1f4f9;--ok:#2a7650;--error:#a3263f;--error-soft:#fdeef1;--keep:#a8501c;--keep-soft:#fbede4;--arrow:#b3bac6;--ring:rgba(43,95,217,.16);--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","JetBrains Mono",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;color-scheme:light}
 :root[data-theme=dark]{--bg:#0f1217;--card:#181c23;--line:#2a303a;--ink:#e8ecf2;--muted:#a0a8b6;--accent:#8fb2ff;--on-accent:#0f1217;--soft:#1c2840;--field:#13161c;--hover:#1f242d;--ok:#7fd0a5;--error:#ff9aac;--error-soft:#3a1d24;--keep:#f2a375;--keep-soft:#3a271d;--arrow:#4a5262;--ring:rgba(143,178,255,.2);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;transition:background .2s,color .2s}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 button:disabled{cursor:default;opacity:.5}
@@ -60,7 +60,7 @@ svg{flex:none}
 .branch .label{font-size:14px;color:var(--muted)}
 .branch .node{flex:0 1 280px;min-height:72px}
 .caption{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:16px 18px;background:var(--field);border-radius:16px}
-.step-no{width:44px;height:44px;border-radius:50%;background:var(--soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:650;flex:none}
+.step-no{width:44px;height:44px;border-radius:50%;background:var(--soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;flex:none}
 .caption-copy{flex:1 1 320px;min-width:0;display:flex;flex-direction:column}
 .caption-copy b{font-size:16px;font-weight:600}
 .caption-copy span{font-size:14px;color:var(--muted)}
@@ -105,7 +105,7 @@ details ol b{color:var(--accent);font-weight:600}
 .providers{flex:0 0 184px;display:flex;flex-direction:column;gap:2px;overflow:auto}
 .providers button{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;min-height:44px;border:0;background:transparent;border-radius:12px;font-size:15px;text-align:left}
 .providers button span:first-child{overflow-wrap:anywhere;min-width:0}
-.providers button span:last-child{font-size:14px;color:var(--muted)}
+.providers button span:last-child{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .providers button:hover{background:var(--hover)}
 .providers button[aria-pressed=true]{background:var(--soft);color:var(--accent);font-weight:600}
 .models{flex:1 1 0;min-width:0;contain:size;position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-content:start;gap:8px;overflow:auto;padding:2px 6px 2px 2px;scrollbar-width:thin}
