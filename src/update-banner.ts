@@ -23,9 +23,7 @@ function readPackageVersion(): string {
     if (typeof raw.version === "string" && /^\d+\.\d+\.\d+$/.test(raw.version)) {
       return isNewerVersion(raw.version, MIN_BANNER_VERSION) ? raw.version : MIN_BANNER_VERSION;
     }
-  } catch {
-    // Fallback to MIN_BANNER_VERSION when package.json cannot be read.
-  }
+  } catch {}
   return MIN_BANNER_VERSION;
 }
 
@@ -122,21 +120,13 @@ function compareVersions(a: string, b: string): number {
   return isNewerVersion(a, b) ? 1 : isNewerVersion(b, a) ? -1 : 0;
 }
 
-export function resolveUpdateDays(currentVersion: string, previousVersion?: string, language: Language = "zh-CN"): UpdateDay[] {
-  const history = [...RELEASE_HISTORY].sort((x, y) => compareVersions(y.version, x.version));
-  let picked = history.filter(
-    entry => isNewerVersion(entry.version, previousVersion) && !isNewerVersion(entry.version, currentVersion),
-  );
-  if (!previousVersion || picked.length === 0) {
-    const latest = history.reduce<string | undefined>((best, e) => (best === undefined || e.date > best ? e.date : best), undefined);
-    picked = history.filter(entry => entry.date === latest);
-  }
-  const dates = [...new Set(picked.map(entry => entry.date))].sort((x, y) => (x < y ? 1 : x > y ? -1 : 0));
+function groupByDay(entries: readonly ReleaseEntry[], language: Language): UpdateDay[] {
+  const dates = [...new Set(entries.map(entry => entry.date))].sort((x, y) => (x < y ? 1 : x > y ? -1 : 0));
   return dates.map(date => {
-    const entries = picked.filter(entry => entry.date === date).sort((x, y) => compareVersions(x.version, y.version));
-    const first = entries[0].version;
-    const last = entries[entries.length - 1].version;
-    const notes = entries.map(entry => entry.notes[language] ?? entry.notes["zh-CN"]);
+    const dayEntries = entries.filter(entry => entry.date === date).sort((x, y) => compareVersions(x.version, y.version));
+    const first = dayEntries[0].version;
+    const last = dayEntries[dayEntries.length - 1].version;
+    const notes = dayEntries.map(entry => entry.notes[language] ?? entry.notes["zh-CN"]);
     const joiner = language === "en" ? " " : "";
     return {
       date,
@@ -148,10 +138,31 @@ export function resolveUpdateDays(currentVersion: string, previousVersion?: stri
   });
 }
 
+export function resolveUpdateDays(currentVersion: string, previousVersion?: string, language: Language = "zh-CN"): UpdateDay[] {
+  if (!/^\d+\.\d+\.\d+$/.test(currentVersion)) return [];
+  const eligible = [...RELEASE_HISTORY]
+    .filter(entry => !isNewerVersion(entry.version, currentVersion))
+    .sort((x, y) => compareVersions(y.version, x.version));
+  if (eligible.length === 0) return [];
+
+  if (previousVersion) {
+    const unseen = eligible.filter(entry => isNewerVersion(entry.version, previousVersion));
+    return groupByDay(unseen, language);
+  }
+  const latestDate = eligible.reduce<string | undefined>((best, e) => (best === undefined || e.date > best ? e.date : best), undefined);
+  return groupByDay(eligible.filter(entry => entry.date === latestDate), language);
+}
+
 export function formatGitHubReleaseNotes(version: string = PACKAGE_VERSION, previousVersion?: string): string {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) return "";
+  const daysFor = (lang: Language): UpdateDay[] =>
+    previousVersion
+      ? resolveUpdateDays(version, previousVersion, lang)
+      : groupByDay(RELEASE_HISTORY.filter(entry => entry.version === version), lang);
+  if (daysFor("zh-CN").length === 0) return "";
   const sections = (["zh-CN", "en"] as const).map(lang => {
     const en = lang === "en";
-    const parts = resolveUpdateDays(version, previousVersion, lang).map(day => {
+    const parts = daysFor(lang).map(day => {
       const lines = [`### ${day.date} · ${day.versionLabel}`, "", `${en ? "🌈 Highlights" : "🌈 本次更新重点"}: ${day.highlights}`];
       if (day.features.length) lines.push("", en ? "**✨ New**" : "**✨ 新功能**", ...day.features.map(f => `- ${f}`));
       if (day.fixes.length) lines.push("", en ? "**🐛 Fixes**" : "**🐛 修复**", ...day.fixes.map(f => `- ${f}`));
@@ -179,6 +190,8 @@ export function renderUpdateBanner(
   const version = options.version ?? PACKAGE_VERSION;
   const lang: Language = options.language ?? "zh-CN";
   const collapsed = options.collapsed ?? false;
+  const days = resolveUpdateDays(version, options.previousVersion, lang);
+  if (days.length === 0) return { rows: [], headerRows: 0 };
   const innerWidth = Math.max(1, width - 6);
   const borderV = theme.fg("dim", "│");
   const topBorder = theme.fg("dim", "╭" + "─".repeat(Math.max(0, width - 2)) + "╮");
@@ -225,7 +238,6 @@ export function renderUpdateBanner(
     return { rows, headerRows: 3 };
   }
 
-  const days = resolveUpdateDays(version, options.previousVersion, lang);
   const pushWrapped = (text: string) => {
     for (const line of wrapTextWithAnsi(text, innerWidth)) rows.push(boxLine(line));
   };

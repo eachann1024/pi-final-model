@@ -141,4 +141,8 @@ jobs:
           VERSION: ${{ steps.plan.outputs.version }}
         run: |
           NOTES="$(node -e "import('./src/update-banner.ts').then(m => process.stdout.write(m.formatGitHubReleaseNotes(process.env.VERSION)))")"
-          gh release create "v$VERSION" "$RUNNER_TEMP"/release/*.tgz --verify-tag --title "v$VERSION" --notes "$NOTES"
+          if [ -n "$NOTES" ]; then
+            gh release create "v$VERSION" "$RUNNER_TEMP"/release/*.tgz --verify-tag --title "v$VERSION" --notes "$NOTES"
+          else
+            gh release create "v$VERSION" "$RUNNER_TEMP"/release/*.tgz --verify-tag --title "v$VERSION" --generate-notes
+          fi
