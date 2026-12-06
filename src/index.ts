@@ -6,7 +6,7 @@ import { errorKind, logPath, writeLog } from "./log.ts";
 import { clampThinking, configRevision, DEFAULT_PROMPTS, FIXED_PROMPTS, modelName, readConfig, sameModel, saveConfig, supportedThinking, type Config, type Language, type Thinking } from "./config.ts";
 import { createSettings } from "./settings.ts";
 import { applied, CLAIM, CLAIM_END, contentHash, durableBranch, isLegacyMark, isReceipt, LEGACY_MARK, PREPARED, textHash, verified, verifiedHashes, type Receipt } from "./receipt.ts";
-import { isNewerVersion, PACKAGE_VERSION, renderUpdateBanner } from "./update-banner.ts";
+import { isNewerVersion, PACKAGE_VERSION, renderUpdateBanner, resolveUpdateDays } from "./update-banner.ts";
 
 const STATUS = "pi-final-model";
 const sparkle = "\x1b[38;2;236;196;227m✦\x1b[38;2;185;220;243m✦\x1b[38;2;201;185;240m✦\x1b[0m";
@@ -264,7 +264,8 @@ export default function finalModel(pi: ExtensionAPI) {
       }
     }
     const hasMessages = ctx.sessionManager.getBranch().some(entry => entry.type === "message");
-    if (exists && versionChanged && ctx.mode === "tui" && ctx.hasUI && !hasMessages) {
+    const hasUnseenNotes = resolveUpdateDays(PACKAGE_VERSION, prevVersion).length > 0;
+    if (exists && versionChanged && hasUnseenNotes && ctx.mode === "tui" && ctx.hasUI && !hasMessages) {
       activeUpdateBanner = { sessionId, version: PACKAGE_VERSION, previousVersion: prevVersion, collapsed: false };
       mountUpdateBanner(ctx);
     }
