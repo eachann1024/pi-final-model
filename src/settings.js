@@ -10,7 +10,6 @@ $('version').textContent = 'v' + document.documentElement.dataset.version;
 
 const svg = (paths, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const CHECK = svg('<circle cx="12" cy="12" r="11" fill="var(--accent)"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="var(--on-accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>', 22);
-const LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 const LEVEL_NAMES = { inherit: '跟随', off: '关闭', minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '极高', max: '最高' };
 
 let data;
@@ -23,9 +22,9 @@ let failed = false;
 let provider = 'all';
 let promptTimer;
 let scrolled = false;
-const fields = ['enabled', 'model', 'thinking', 'prompt', 'language'];
-const pick = value => Object.fromEntries(fields.map(key => [key, value[key] ?? (key === 'enabled' ? false : null)]));
-const equal = (a, b) => !!a && !!b && fields.every(key => a[key] === b[key]);
+const configFields = () => data?.fields ?? [];
+const pick = value => Object.fromEntries((value.fields ?? configFields()).map(key => [key, value[key] ?? (key === 'enabled' ? false : null)]));
+const equal = (a, b) => !!a && !!b && configFields().every(key => a[key] === b[key]);
 const dirty = () => draft && !equal(draft, saved);
 const selectedModel = () => data?.models.find(model => model.value === draft?.model);
 
@@ -73,15 +72,17 @@ async function request(method, body) {
 }
 function clamp(levels, level) {
   if (levels.includes(level)) return level;
-  const index = LEVELS.indexOf(level);
-  return LEVELS.slice(index).find(item => levels.includes(item)) ?? LEVELS.slice(0, index).reverse().find(item => levels.includes(item)) ?? 'off';
+  const order = data?.thinkingLevels ?? [];
+  const index = order.indexOf(level);
+  if (index < 0) return levels[0] ?? 'off';
+  return order.slice(index).find(item => levels.includes(item)) ?? order.slice(0, index).reverse().find(item => levels.includes(item)) ?? 'off';
 }
 function levelName(level) { return t(LEVEL_NAMES[level] ?? level); }
 
 function renderThinking() {
   const container = $('thinking');
   const model = selectedModel();
-  const levels = model?.thinkingLevels ?? LEVELS;
+  const levels = model?.thinkingLevels ?? data?.thinkingLevels ?? [];
   const options = ['inherit', ...levels];
   container.replaceChildren(...options.map(level => {
     const button = document.createElement('button');
@@ -211,7 +212,7 @@ function change() {
   failed = false;
   preview();
   if (draft.enabled && !draft.model) { status('选择模型后保存'); feedback('请选择最终答复模型。'); return; }
-  if (draft.prompt != null && !draft.prompt.trim()) { status('尚未保存', 'error'); feedback('提示词不能为空，且不超过 4000 字。'); return; }
+  if (draft.prompt != null && !draft.prompt.trim()) { status('尚未保存', 'error'); feedback(`提示词不能为空，且不超过 ${data.promptLimit} 字。`); return; }
   void save();
 }
 async function save() {

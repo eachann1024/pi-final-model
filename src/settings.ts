@@ -1,6 +1,8 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { ConfigConflict, DEFAULT_PROMPT, DEFAULT_PROMPTS, FIXED_PROMPT, FIXED_PROMPTS, isLanguage, isThinking, modelName, parseModel, PROMPT_LIMIT, readConfig, saveConfig, supportedThinking, validPrompt, type Config } from "./config.ts";
+import { ConfigConflict, DEFAULT_PROMPTS, EDITABLE_CONFIG_FIELDS, FIXED_PROMPTS, isLanguage, isSelectableModel, isThinking, modelName, parseModel, PROMPT_LIMIT, readConfig, saveConfig, supportedThinking, THINKING_LEVELS, validPrompt, type Config } from "./config.ts";
 import { SettingsError, startSettingsWeb } from "./settings-web.ts";
+
+const ALLOWED_UPDATE_KEYS: ReadonlySet<string> = new Set([...EDITABLE_CONFIG_FIELDS, "revision"]);
 
 interface SettingsHost {
   config: () => Config;
@@ -36,6 +38,7 @@ export function createSettings(pi: ExtensionAPI, host: SettingsHost) {
             catch { configError = "配置文件无效，请先修复配置文件。"; }
             return {
               revision: config.revision, catalog: host.catalog(),
+              fields: EDITABLE_CONFIG_FIELDS, thinkingLevels: THINKING_LEVELS,
               enabled: config.enabled, model: config.model ? modelName(config.model) : null,
               thinking: config.thinking ?? null, prompt: config.prompt ?? null, language: config.language ?? null,
               defaultPrompt: DEFAULT_PROMPTS[config.language ?? "en"], defaultPrompts: DEFAULT_PROMPTS,
@@ -43,7 +46,7 @@ export function createSettings(pi: ExtensionAPI, host: SettingsHost) {
               workingModel: ctx.model?.name || ctx.model?.id || "当前模型", workingThinking: pi.getThinkingLevel(),
               busy: !ctx.isIdle(), recovery: host.needsRecovery(), error: configError || host.error() || null,
               models: ctx.modelRegistry.getAll()
-                .filter(model => model.api !== "pi-virtual" && !model.id.startsWith("group/") && ctx.modelRegistry.hasConfiguredAuth(model))
+                .filter(model => isSelectableModel(model) && ctx.modelRegistry.hasConfiguredAuth(model))
                 .map(model => ({ value: modelName(model), name: model.name || model.id, provider: model.provider, id: model.id, contextWindow: model.contextWindow, thinkingLevels: supportedThinking(model) }))
                 .sort((a, b) =>
                   Number(b.provider === config.model?.provider) - Number(a.provider === config.model?.provider) ||
@@ -61,11 +64,11 @@ export function createSettings(pi: ExtensionAPI, host: SettingsHost) {
               if (!(await host.recover(ctx))) throw new SettingsError("暂时无法恢复最终整理状态，请稍后重试。", 409);
               return;
             }
-            if (Object.keys(input).some(key => !["enabled", "model", "thinking", "prompt", "language", "revision"].includes(key)) || typeof input.revision !== "string" || typeof input.enabled !== "boolean" || (input.model !== null && typeof input.model !== "string")
+            if (Object.keys(input).some(key => !ALLOWED_UPDATE_KEYS.has(key)) || typeof input.revision !== "string" || typeof input.enabled !== "boolean" || (input.model !== null && typeof input.model !== "string")
               || (input.thinking != null && !isThinking(input.thinking)) || (input.prompt != null && typeof input.prompt !== "string") || (input.language != null && !isLanguage(input.language))) {
               throw new SettingsError("设置格式无效。");
             }
-            if (input.prompt != null && !validPrompt(input.prompt)) throw new SettingsError("提示词不能为空，且不超过 4000 字。");
+            if (input.prompt != null && !validPrompt(input.prompt)) throw new SettingsError(`提示词不能为空，且不超过 ${PROMPT_LIMIT} 字。`);
             let model;
             try { model = input.model ? parseModel(input.model as string) : undefined; }
             catch { throw new SettingsError("请选择具体模型。"); }
@@ -73,7 +76,7 @@ export function createSettings(pi: ExtensionAPI, host: SettingsHost) {
             const old = readConfig();
             if (model && (input.enabled || !old.model || modelName(old.model) !== modelName(model))) {
               const target = ctx.modelRegistry.find(model.provider, model.id);
-              if (!target || target.api === "pi-virtual" || !ctx.modelRegistry.hasConfiguredAuth(target)) throw new SettingsError("模型已不可用，请重新选择。");
+              if (!target || !isSelectableModel(target) || !ctx.modelRegistry.hasConfiguredAuth(target)) throw new SettingsError("模型已不可用，请重新选择。");
             }
             if (input.enabled && !model) throw new SettingsError("请先选择最终答复模型。");
             if (host.needsRecovery() && !(await host.recover(ctx))) throw new SettingsError("请先恢复最终整理状态，再保存设置。", 409);
