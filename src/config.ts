@@ -9,6 +9,8 @@ export type Thinking = typeof THINKING_LEVELS[number];
 export const LANGUAGES = ["en", "zh-CN"] as const;
 export type Language = typeof LANGUAGES[number];
 export interface Config { enabled: boolean; model?: ModelRef; thinking?: Thinking; prompt?: string; language?: Language; settingsOpened?: boolean; lastSeenVersion?: string; revision?: string }
+export const EDITABLE_CONFIG_FIELDS = ["enabled", "model", "thinking", "prompt", "language"] as const satisfies readonly (keyof Config)[];
+export type EditableConfigField = typeof EDITABLE_CONFIG_FIELDS[number];
 /** The editable part of the rewrite instruction; fixed constraints are always appended. */
 export const DEFAULT_PROMPT = "请根据用户需求、实际执行过程和工具结果，重写上一条助手最终答复，直接回答原始用户任务。遵循用户要求的语言、长度和格式，保留必要的确认问题；区分已完成、未验证和受阻事项，不虚构验证、提交或发布结果。";
 export const DEFAULT_PROMPT_EN = "Rewrite the assistant's previous final answer to directly address the user's task based on the user's request and tool execution summary. Follow the user's requested language, length, and format, keep necessary clarifying questions, clearly distinguish completed, unverified, and blocked items, and never fabricate verification, commits, or releases.";
@@ -23,13 +25,16 @@ export const validPrompt = (value: unknown): value is string => typeof value ===
 export class ConfigConflict extends Error {}
 export const configPath = () => join(getAgentDir(), "final-model.json");
 
+export const isSelectableModel = (model: { id: string; api?: string }): boolean =>
+  model.api !== "pi-virtual" && !model.id.startsWith("group/");
+
 export function parseModel(value: string): ModelRef {
   const separator = value.indexOf("/");
   if (separator < 1 || separator === value.length - 1 || /\s/.test(value)) {
     throw new Error("模型格式应为 provider/model-id，model-id 可以包含 /。");
   }
   const model = { provider: value.slice(0, separator), id: value.slice(separator + 1) };
-  if (model.id.startsWith("group/")) throw new Error("最终模型不能使用 Magpie 路由组，请选择具体模型。");
+  if (!isSelectableModel(model)) throw new Error("最终模型不能使用 Magpie 路由组，请选择具体模型。");
   return model;
 }
 export const modelName = (model: ModelRef) => `${model.provider}/${model.id}`;

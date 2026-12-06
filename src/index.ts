@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Spacer, Text, type Component, type TuiMouseEvent } from "@earendil-works/pi-tui";
 import { convertToLlm, estimateTokens, SettingsManager, VERSION, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { errorKind, logPath, writeLog } from "./log.ts";
-import { clampThinking, configRevision, DEFAULT_PROMPTS, FIXED_PROMPTS, modelName, readConfig, sameModel, saveConfig, supportedThinking, type Config, type Language, type Thinking } from "./config.ts";
+import { clampThinking, configRevision, DEFAULT_PROMPTS, FIXED_PROMPTS, isSelectableModel, modelName, readConfig, sameModel, saveConfig, supportedThinking, type Config, type Language, type Thinking } from "./config.ts";
 import { createSettings } from "./settings.ts";
 import { applied, CLAIM, CLAIM_END, contentHash, durableBranch, isLegacyMark, isReceipt, LEGACY_MARK, PREPARED, textHash, verified, verifiedHashes, type Receipt } from "./receipt.ts";
 import { isNewerVersion, PACKAGE_VERSION, renderUpdateBanner, resolveUpdateDays } from "./update-banner.ts";
@@ -349,7 +349,7 @@ export default function finalModel(pi: ExtensionAPI) {
       let target = ctx.modelRegistry.find(selected.provider, selected.id);
       if (!target && Date.now() - refreshed > 60_000) { await refresh(ctx, selected.provider); target = ctx.modelRegistry.find(selected.provider, selected.id); }
       if (!target) return skip("model_missing", `找不到 ${modelName(selected)}，已保留原答复；请在 /pi-final-model 重新选择或刷新目录。`);
-      if (target.api === "pi-virtual" || target.id.startsWith("group/")) return skip("virtual_model", "请在设置中选择具体模型。");
+      if (!isSelectableModel(target)) return skip("virtual_model", "请在设置中选择具体模型。");
       if (sameModel(ctx.model, target)) return skip("same_model");
       if (!ctx.modelRegistry.hasConfiguredAuth(target)) return skip("auth_missing", "最终模型未配置认证，请使用 /login 后重试。");
       const rawMessages = event.context.contextMessages.filter(message => !isLegacyMark(message));
